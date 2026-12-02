@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Démo audioguide conversationnel · Troisième Oreille</title>
+<meta name="description" content="Discutez avec un vigneron, Marie-Antoinette ou le phare de Ploumanac'h : démonstration d'audioguide conversationnel par Troisième Oreille.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{--bg:#05060a;--fg:#f4f6fb;--mu:#a3a9ba;--t:#2de2d0;--b:#3b6bff;--v:#8a5cff;--ln:rgba(255,255,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh;background-image:radial-gradient(900px 500px at 80% -10%,rgba(138,92,255,.16),transparent),radial-gradient(700px 400px at -10% 10%,rgba(45,226,208,.10),transparent)}
+.w{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 18px}
+header a{color:var(--mu);text-decoration:none;font-size:14px}header a:hover{color:var(--fg)}
+.br{font:700 17px 'Space Grotesk',sans-serif;letter-spacing:.2px}
+h1{font:700 clamp(28px,6vw,42px)/1.1 'Space Grotesk',sans-serif;margin:8px 0 10px}
+.lead{color:var(--mu);margin:0 0 20px}
+.badge{display:inline-block;font-size:12px;color:var(--t);border:1px solid rgba(45,226,208,.35);border-radius:99px;padding:3px 10px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{flex:1 1 200px;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--ln);color:var(--fg);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit}
+.tab b{display:block;font:700 15px 'Space Grotesk',sans-serif}.tab span{font-size:13px;color:var(--mu)}
+.tab[aria-selected=true]{border-color:var(--t);background:rgba(45,226,208,.08)}
+.chat{border:1px solid var(--ln);border-radius:18px;background:rgba(255,255,255,.025);overflow:hidden}
+#log{height:min(52vh,460px);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.m.c{align-self:flex-start;background:rgba(138,92,255,.14);border:1px solid rgba(138,92,255,.25)}
+.m.u{align-self:flex-end;background:rgba(59,107,255,.2);border:1px solid rgba(59,107,255,.35)}
+.m.e{align-self:center;color:var(--mu);font-size:14px;text-align:center}
+.dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:var(--mu);animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--ln)}
+input{flex:1;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:12px;color:var(--fg);padding:12px 14px;font:inherit}
+input:focus{outline:2px solid var(--v);outline-offset:1px}
+button.s{background:linear-gradient(135deg,var(--t),var(--b));color:#04121a;border:0;border-radius:12px;padding:0 18px;font:700 15px 'Space Grotesk',sans-serif;cursor:pointer}
+button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+.note{color:var(--mu);font-size:13px;margin-top:14px}
+@media(prefers-reduced-motion:reduce){.dots span{animation:none}}
+</style></head><body><div class="w">
+<header><span class="br">Troisième Oreille</span><a href="https://troisiemeoreille.com/#audioguides-immersifs">← Retour au site</a></header>
+<span class="badge">Démonstration</span>
+<h1>Parlez avec les personnages.</h1>
+<p class="lead">Choisissez un personnage et posez-lui vos questions, comme un visiteur le ferait en marchant dans le lieu.</p>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="chat"><div id="log" aria-live="polite"></div>
+<form id="f"><input id="i" autocomplete="off" maxlength="400" aria-label="Votre question"><button class="s" id="b">Envoyer</button></form></div>
+<p class="note">Les personnages sont joués par une intelligence artificielle : leurs réponses sont générées en direct et peuvent contenir des erreurs. Démonstration du concept d'audioguide conversationnel de Troisième Oreille ; le vigneron est un personnage fictif.</p>
+</div>
+<script>
+var API="https://REMPLACER-PAR-L-ADRESSE-DU-SERVEUR"; // adresse du Worker (voir le guide)
+var MAXQ=20;
+var C={
+ vigneron:{n:"Étienne, le vigneron",s:"Champagne · Montagne de Reims",hi:"Bonjour ! Entrez, on descend à la cave dans un instant. Je suis Étienne, vigneron en Champagne, sur les coteaux de craie. Qu'est-ce que vous voulez savoir ?",ph:"Demandez-lui : comment fait-on les bulles ?"},
+ marie_antoinette:{n:"Marie-Antoinette",s:"Reine de France · Versailles",hi:"Bonjour. Soyez le bienvenu dans mes jardins. Je vous écoute : que souhaitez-vous savoir sur ma vie à Versailles ?",ph:"Demandez-lui : que faisiez-vous au Petit Trianon ?"}
+};
+var cur,hist,count,busy,$=function(i){return document.getElementById(i)};
+var log=$("log"),inp=$("i"),btn=$("b");
+function add(t,k){var d=document.createElement("div");d.className="m "+k;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function pick(id){cur=id;hist=[];count=0;busy=false;log.innerHTML="";
+ Array.prototype.forEach.call($("tabs").children,function(t){t.setAttribute("aria-selected",t.dataset.id===id)});
+ add(C[id].hi,"c");inp.placeholder=C[id].ph;inp.disabled=btn.disabled=false;inp.value=""}
+Object.keys(C).forEach(function(id){var b=document.createElement("button");b.className="tab";b.type="button";b.setAttribute("role","tab");b.dataset.id=id;
+ b.innerHTML="<b></b><span></span>";b.firstChild.textContent=C[id].n;b.lastChild.textContent=C[id].s;
+ b.onclick=function(){pick(id)};$("tabs").appendChild(b)});
+$("f").onsubmit=function(e){e.preventDefault();if(busy)return;var q=inp.value.trim();if(!q)return;
+ inp.value="";add(q,"u");hist.push({role:"user",content:q});count++;busy=true;btn.disabled=true;
+ var w=add("","c");w.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
+ fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({character:cur,messages:hist})})
+ .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+ .then(function(x){
+  if(!x.ok)throw new Error(x.j&&x.j.message||"err");
+  w.textContent=x.j.reply;hist.push({role:"assistant",content:x.j.reply});log.scrollTop=log.scrollHeight})
+ .catch(function(err){hist.pop();count--;w.className="m e";
+  w.textContent=(err&&err.message&&err.message!=="err"&&!/fetch|network|json/i.test(err.message))?err.message:"Le personnage ne répond pas pour le moment. Réessayez dans un instant."})
+ .then(function(){busy=false;
+  if(count>=MAXQ){add("C'est la fin de cette démonstration. Choisissez un autre personnage pour continuer.","e");inp.disabled=btn.disabled=true}
+  else{btn.disabled=false;inp.focus()}})};
+pick("marie_antoinette");
+</script></body></html>
